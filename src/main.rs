@@ -168,8 +168,8 @@ fn catalan(n: f64) -> f64 {
     (2f64*n+1f64).gamma()/((n+2f64).gamma()*(n+1f64).gamma())
 }
 
-fn bell_number(n: i32) -> i32 {
-    i32::try_from(bell(n as usize)).unwrap()
+fn bell_number(n: i32) -> Option<i32> {
+    if i32::try_from(bell(n as usize)).is_ok() {Some(i32::try_from(bell(n as usize)).unwrap())} else {None}
 }
 
 fn binomial_coefficient(n: f64, k: f64) -> f64 {
@@ -475,6 +475,10 @@ fn i32(value: f64) -> Option<i32> {
     if value == value.trunc() {Some(value as i32)} else {None}
 }
 
+fn i32_from_usize(value: usize) -> Option<i32> {
+    if value <= 2147483647 {Some(value as i32)} else {None}
+}
+
 fn fix(value: f64) -> f64 {
     if value < 0f64 {value.ceil()} else {value.floor()}
 }
@@ -608,7 +612,7 @@ impl Zumber {
             }
             Operation::BellNumbers() => {let z1 = &tree.i_sorted_nodes[val1_id];
                 if z1.value <= 0f64 {return None;}
-                let mut z = Zumber {value: f64::from(bell_number(i32(z1.value)?)), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
+                let mut z = Zumber {value: f64::from(bell_number(i32(z1.value)?)?), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
                 z.vec.push(val1_id);
                 z
             }
