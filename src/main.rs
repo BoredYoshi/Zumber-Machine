@@ -16,16 +16,23 @@ use strum::{EnumIter, IntoEnumIterator};
 use spfunc::zeta::zeta;
 
 fn main() {
-    println!("{}", !2i32);
+    println!("{}", ((-1f64.abs() - -1f64.round().abs())*100000000f64));
 
     let mut t: Tree<Zumber> = announce_einheit();
     let mut char_target: usize = 1;
-    let max_char: usize = 19+1;
+    let max_char: usize = 24+1;
     let ops = Operation::summon_sorted_operations();
     let mut ops_temp;
     let mut temp_vec: Vec<Zumber> = Vec::new();
 
     t.index_changes.push(1);
+
+    if !fs::exists("output").unwrap() {
+        fs::create_dir(
+            "output"
+        ).expect("PANIC FOR A VERY BAD REASON");
+    }
+
 
     while char_target < max_char {
         for zum in &t.i_sorted_nodes {
@@ -33,7 +40,7 @@ fn main() {
             for op in ops_temp {
                 if op.is_binary() && zum.length + op.len() != char_target {
                     let sel_zum_low;
-                    let sel_zum_high = *t.index_changes.get(char_target-(op.len()+zum.length)).unwrap()-1;
+                    let sel_zum_high = *t.index_changes.get(char_target-(op.len()+zum.length)).unwrap();
 
                     if char_target-(op.len()+zum.length) == 1 {
                         sel_zum_low = 0;
@@ -41,6 +48,10 @@ fn main() {
                         sel_zum_low = *t.index_changes.get(char_target-(op.len()+zum.length)-1).unwrap();
                     }
 
+                    if (char_target == 7) {
+                        println!("l: {}", zum.value);
+                        println!("h: {}\n_", op.prec());
+                    }
 
                     for zum2 in &t.i_sorted_nodes[sel_zum_low..sel_zum_high] {
                         if (zum2.operation.prec() < op.prec() || (zum2.operation.prec() == 5 && op.prec() == 4 )) {
@@ -88,8 +99,13 @@ fn main() {
         if temp_vec.last().is_some() {t.index_changes.push(temp_vec.last().unwrap().position + 1);} else {t.index_changes.push(1);}
 
         fs::write(
-            (char_target.to_string()+"_counting.txt"),
+            format!("./output/{}_counting.txt",char_target),
             display_tree(temp_vec.iter().collect(), &t)
+        ).expect("PANIC FOR VERY GOOD REASON");
+
+        fs::write(
+            format!("./output/{}_counting_int.txt",char_target),
+            display_tree(temp_vec.iter().filter(|a| (a.value - a.value.round()).abs() < 0.00000001f64 && 0f64 < a.value && a.value < 10000f64).collect(), &t)
         ).expect("PANIC FOR VERY GOOD REASON");
 
         t.i_sorted_nodes.append(&mut temp_vec);
@@ -99,21 +115,21 @@ fn main() {
 
 
     println!("\n\n\n\n Integers:");
-    let ints: Tree<&Zumber> = Tree {i_sorted_nodes: t.i_sorted_nodes.iter().filter(|a| i32(a.value).is_some() && 0f64 < a.value && a.value < 200f64).collect(), index_changes: Vec::new()};
+    let ints: Tree<&Zumber> = Tree {i_sorted_nodes: t.i_sorted_nodes.iter().filter(|a| (a.value - a.value.round()).abs() < 0.00000001f64 && 0f64 < a.value && a.value < 10000f64).collect(), index_changes: Vec::new()};
 
     let mut new_ints = ints.i_sorted_nodes.clone();
     new_ints.sort_by(|a, b| a.value.total_cmp(&b.value).then(a.length.cmp(&b.length)));
     fs::write(
-        "counting.txt",
+        "./output/counting.txt",
         display_tree(new_ints, &t)
     ).expect("TODO: panic message");
-}
+    }
 
 fn check_against_remove(zum: &Zumber, vec: &mut Vec<Zumber>) -> bool {
     let mut removal_vec: Vec<usize> = Vec::new();
     let check: bool;
 
-    check = vec.iter().filter(|a| {(a.value*1000000f64).round() == (zum.value*1000000f64).round()})
+    check = vec.iter().filter(|a| {(a.value - zum.value).abs() < 0.00000001f64})
         .filter(|b| {
         if b.length == zum.length && b.operation.prec() > zum.operation.prec() {
             removal_vec.push(vec.iter().position(|v| b.vec == v.vec && b.value == v.value).unwrap());
@@ -131,7 +147,7 @@ fn check_against_remove(zum: &Zumber, vec: &mut Vec<Zumber>) -> bool {
 
 fn check_against(zum: &Zumber, vec: &Vec<Zumber>) -> bool {
     let check: bool;
-    check = vec.iter().filter(|a| {(a.value*1000000f64).round() == (zum.value*1000000f64).round()})
+    check = vec.iter().filter(|a| {(a.value - zum.value).abs() < 0.00000001f64})
         .filter(|b| {
             !(b.length + 2 > zum.length && b.operation.prec() > zum.operation.prec())
         }).filter(|c| {
@@ -247,13 +263,6 @@ impl<T> Tree<T> {
 }
 
 impl Tree<Zumber> {
-    fn select_zumbers(&self, len: usize, prec: i8) -> Vec<&Zumber> {
-        let a: Vec<usize>;
-        self.i_sorted_nodes.iter().filter(|o| o.length <= len && (o.operation.prec() <= prec || o.operation.prec() == 0 || o.operation.prec() == 1 || (o.operation.prec() == 5 && prec == 4) )).collect::<Vec<&Zumber>>()
-    }
-}
-
-impl Tree<Zumber> {
     fn new_zumber_tree() -> Self {
         let mut tree = Tree {i_sorted_nodes: vec!(Zumber::zero()), index_changes: Vec::new()};
         tree
@@ -326,12 +335,12 @@ impl<'a> Operation {
             Operation::Cbrt() => 6,
             Operation::Fix() => 5,
             Operation::Ceil() => 6,
-            Operation::Hypot() => 7,
+            Operation::Hypot() => 8,
             Operation::Log() => 5,
             Operation::BellNumbers() => 13,
-            Operation::Catalan() => 7,
-            Operation::Composition() => 13,
-            Operation::Combinations() => 14,
+            Operation::Catalan() => 9,
+            Operation::Composition() => 14,
+            Operation::Combinations() => 15,
             Operation::LGamma() => 8,
             Operation::Erf() => 5,
             Operation::Zeta() => 6,
@@ -463,7 +472,7 @@ impl<'a> Operation {
 }
 
 fn i32(value: f64) -> Option<i32> {
-    if value.round() == value && value.is_finite() {Some(value as i32)} else {None}
+    if value == value.trunc() {Some(value as i32)} else {None}
 }
 
 fn fix(value: f64) -> f64 {
@@ -631,7 +640,7 @@ impl Zumber {
                 z
             }
             Operation::Zeta() => {let z1 = &tree.i_sorted_nodes[val1_id];
-                let mut z = Zumber {value: zeta(z1.value), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
+                let mut z = Zumber {value: (zeta(z1.value)*10f64.powi(10)).trunc()/(10f64.powi(10)), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
                 z.vec.push(val1_id);
                 z
             }
@@ -862,6 +871,7 @@ impl Zumber {
                 z
             }
         };
+        ret.value = ret.value*10f64.powi(10).trunc()/(10f64.powi(10));
         ret.length += operation.len();
         Some(ret)
     }
