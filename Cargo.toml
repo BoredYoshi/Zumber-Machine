@@ -8,3 +8,6 @@ strum = {version="0.28.0",features=["derive"]}
 zstd = "0.13.3"
 serde = "1.0.229"
 smart-default = "0.7.1"
+gcd = "2.3.0"
+dahl-bellnumber = "0.1.2"
+spfunc = "0.1.3"

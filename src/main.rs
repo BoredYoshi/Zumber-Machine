@@ -2,21 +2,25 @@
 #![feature(float_gamma)]
 #![feature(wrapping_int_impl)]
 #![feature(slice_concat_trait)]
+#![feature(core_float_math)]
+#![feature(float_erf)]
+extern crate core;
 
-use std::borrow::Borrow;
+use core::f64::math::sqrt;
+use std::f64::consts::E;
 use std::fmt::{Display};
 use std::fs;
 use std::num::Wrapping;
-use std::slice::Join;
+use dahl_bellnumber::bell;
 use strum::{EnumIter, IntoEnumIterator};
-use zstd::stream::zio::Writer;
+use spfunc::zeta::zeta;
 
 fn main() {
     println!("{}", !2i32);
 
     let mut t: Tree<Zumber> = announce_einheit();
     let mut char_target: usize = 1;
-    let max_char: usize = 19+1;
+    let max_char: usize = 10+1;
     let ops = Operation::summon_sorted_operations();
     let mut ops_temp;
     let mut temp_vec: Vec<Zumber> = Vec::new();
@@ -30,14 +34,14 @@ fn main() {
                         if (char_target == zum.length + op.len() + zum2.length) {
                             let z = Zumber::operate(
                                 *op,
-                                *(&t.i_sorted_nodes.iter().position(|z| z.value == zum.value && z.operation.prec() == zum.operation.prec()).expect("Binary Fail 1")),
-                                Some(*(&t.i_sorted_nodes.iter().position(|z| z.value == zum2.value && z.operation.prec() == zum2.operation.prec()).expect("Binary Fail 2"))),
+                                zum.position,
+                                Some(zum2.position),
                                 &t
                             );
 
                             if z.is_some() {
                                 let z2 = &z.unwrap();
-                                if Tree::<Zumber>::check_number(&t, z2) && check_against(&z2, &temp_vec) && z2.value.is_finite() {
+                                if z2.value.is_finite() && Tree::<Zumber>::check_number(&t, z2) && check_against_remove(&z2, &mut temp_vec) {
                                     temp_vec.push(z2.clone());
                                 }
                             }
@@ -47,15 +51,14 @@ fn main() {
                     if (char_target == zum.length + op.len()) {
                         let z = Zumber::operate(
                             *op,
-                            *(&t.i_sorted_nodes.iter().position(|z| z.value == zum.value && z.operation.prec() == zum.operation.prec())
-                                .expect("Unary Fail")),
+                            zum.position,
                             None,
                             &t
                         );
 
                         if z.is_some() {
                             let z2 = &z.unwrap();
-                            if Tree::<Zumber>::check_number(&t, z2) && check_against(&z2, &temp_vec) && z2.value.is_finite() {
+                            if z2.value.is_finite() && Tree::<Zumber>::check_number(&t, z2) && check_against_remove(&z2, &mut temp_vec)  {
                                 temp_vec.push(z2.clone());
                             }
                         }
@@ -63,6 +66,12 @@ fn main() {
                 }
             }
         }
+
+        let mut i = 0;
+        temp_vec.iter_mut().for_each(|z| {
+            i += 1;
+            z.position += i;
+        });
 
         fs::write(
             (char_target.to_string()+"_counting.txt"),
@@ -86,8 +95,35 @@ fn main() {
     ).expect("TODO: panic message");
 }
 
+fn check_against_remove(zum: &Zumber, vec: &mut Vec<Zumber>) -> bool {
+    let mut removal_vec: Vec<usize> = Vec::new();
+    let check: bool;
+
+    check = vec.iter().filter(|a| {(a.value*1000000f64).round() == (zum.value*1000000f64).round()})
+        .filter(|b| {
+        if b.length == zum.length && b.operation.prec() > zum.operation.prec() {
+            removal_vec.push(vec.iter().position(|v| b.vec == v.vec && b.value == v.value).unwrap());
+        }
+        !(b.length + 2 > zum.length && b.operation.prec() > zum.operation.prec())
+    }).filter(|c| {
+        !(c.length + 2 == zum.length && zum.operation.prec() < 3)
+    }).peekable().peek().is_none();
+
+    removal_vec.iter().for_each(|z| {
+        vec.remove(*z);
+    });
+    check
+}
+
 fn check_against(zum: &Zumber, vec: &Vec<Zumber>) -> bool {
-    vec.iter().filter(|a| (a.value*10000000f64).round() == (zum.value*10000000f64).round()).filter(|b| b.length <= zum.length).filter(|c| c.operation.prec() <= zum.operation.prec() || c.length < zum.length - 2).peekable().peek().is_none()
+    let check: bool;
+    check = vec.iter().filter(|a| {(a.value*1000000f64).round() == (zum.value*1000000f64).round()})
+        .filter(|b| {
+            !(b.length + 2 > zum.length && b.operation.prec() > zum.operation.prec())
+        }).filter(|c| {
+        !(c.length + 2 == zum.length && zum.operation.prec() < 3)
+    }).peekable().peek().is_none();
+    check
 }
 
 fn display_tree(vec: Vec<&Zumber>, t: &Tree<Zumber>) -> String {
@@ -98,6 +134,23 @@ fn display_tree(vec: Vec<&Zumber>, t: &Tree<Zumber>) -> String {
     tree
 }
 
+fn catalan(n: f64) -> f64 {
+    (2f64*n+1f64).gamma()/((n+2f64).gamma()*(n+1f64).gamma())
+}
+
+fn bell_number(n: i32) -> i32 {
+    i32::try_from(bell(n as usize)).unwrap()
+}
+
+fn binomial_coefficient(n: f64, k: f64) -> f64 {
+    (n+1f64).gamma()/((k+1f64).gamma()*((n-k+1f64).gamma()))
+}
+
+fn composition(n: f64, k: f64) -> f64 {
+    binomial_coefficient(n-1f64, k-1f64)
+}
+
+
 #[derive(EnumIter, Copy, Clone, Debug)]
 enum Operation {
     Grouping(),
@@ -106,6 +159,33 @@ enum Operation {
     Cbrt(),
     Fix(),
     Ceil(),
+    Hypot(),
+    Log(),
+    BellNumbers(),
+    Catalan(),
+    Composition(),
+    Combinations(),
+    LGamma(),
+    Erf(),
+    Zeta(),
+    ACos(),
+    ACosh(),
+    ASin(),
+    ASinh(),
+    ATan(),
+    ATanh(),
+    Cos(),
+    Cosh(),
+    Cot(),
+    Coth(),
+    Csc(),
+    Csch(),
+    Sec(),
+    Sech(),
+    Sin(),
+    Sinh(),
+    Tan(),
+    Tanh(),
     Factorial(),
     Exponentiation(),
     Einheit(),
@@ -136,6 +216,7 @@ struct Zumber {
     operation: Operation,
     length: usize,
     vec: Vec<usize>,
+    position: usize,
 }
 
 impl Display for Operation {
@@ -157,16 +238,6 @@ impl Tree<Zumber> {
 }
 
 impl Tree<Zumber> {
-    fn display_tree(&self) -> String {
-        let mut tree: String = String::new();
-        self.i_sorted_nodes.iter().for_each( |z|
-            tree.push_str(format!("{} | {}", z.write_operation(self).as_str(), z.get_display()).as_str())
-        );
-        tree
-    }
-}
-
-impl Tree<Zumber> {
     fn new_zumber_tree() -> Self {
         let mut tree = Tree {i_sorted_nodes: vec!(Zumber::zero())};
         tree
@@ -183,6 +254,33 @@ impl<'a> Operation {
             Operation::Cbrt() => false,
             Operation::Fix() => false,
             Operation::Ceil() => false,
+            Operation::Hypot() => true,
+            Operation::Log() => false,
+            Operation::BellNumbers() => false,
+            Operation::Catalan() => false,
+            Operation::Composition() => true,
+            Operation::Combinations() => true,
+            Operation::LGamma() => false,
+            Operation::Erf() => false,
+            Operation::Zeta() => false,
+            Operation::ACos() => false,
+            Operation::ACosh() => false,
+            Operation::ASin() => false,
+            Operation::ASinh() => false,
+            Operation::ATan() => false,
+            Operation::ATanh() => false,
+            Operation::Cos() => false,
+            Operation::Cosh() => false,
+            Operation::Cot() => false,
+            Operation::Coth() => false,
+            Operation::Csc() => false,
+            Operation::Csch() => false,
+            Operation::Sec() => false,
+            Operation::Sech() => false,
+            Operation::Sin() => false,
+            Operation::Sinh() => false,
+            Operation::Tan() => false,
+            Operation::Tanh() => false,
             Operation::Factorial() => false,
             Operation::Exponentiation() => true,
             Operation::UnaryMinus() => false,
@@ -212,6 +310,33 @@ impl<'a> Operation {
             Operation::Cbrt() => 6,
             Operation::Fix() => 5,
             Operation::Ceil() => 6,
+            Operation::Hypot() => 7,
+            Operation::Log() => 5,
+            Operation::BellNumbers() => 13,
+            Operation::Catalan() => 7,
+            Operation::Composition() => 13,
+            Operation::Combinations() => 14,
+            Operation::LGamma() => 8,
+            Operation::Erf() => 5,
+            Operation::Zeta() => 6,
+            Operation::ACos() => 6,
+            Operation::ACosh() => 7,
+            Operation::ASin() => 6,
+            Operation::ASinh() => 7,
+            Operation::ATan() => 6,
+            Operation::ATanh() => 7,
+            Operation::Cos() => 5,
+            Operation::Cosh() => 6,
+            Operation::Cot() => 5,
+            Operation::Coth() => 6,
+            Operation::Csc() => 5,
+            Operation::Csch() => 6,
+            Operation::Sec() => 5,
+            Operation::Sech() => 6,
+            Operation::Sin() => 5,
+            Operation::Sinh() => 6,
+            Operation::Tan() => 5,
+            Operation::Tanh() => 6,
             Operation::Factorial() => 1,
             Operation::Exponentiation() => 1,
             Operation::UnaryMinus() => 1,
@@ -260,6 +385,33 @@ impl<'a> Operation {
             Operation::Cbrt() => 1,
             Operation::Fix() => 1,
             Operation::Ceil() => 1,
+            Operation::Hypot() => 1,
+            Operation::Log() => 1,
+            Operation::BellNumbers() => 1,
+            Operation::Catalan() => 1,
+            Operation::Composition() => 1,
+            Operation::Combinations() => 1,
+            Operation::LGamma() => 1,
+            Operation::Erf() => 1,
+            Operation::Zeta() => 1,
+            Operation::ACos() => 1,
+            Operation::ACosh() => 1,
+            Operation::ASin() => 1,
+            Operation::ASinh() => 1,
+            Operation::ATan() => 1,
+            Operation::ATanh() => 1,
+            Operation::Cos() => 1,
+            Operation::Cosh() => 1,
+            Operation::Cot() => 1,
+            Operation::Coth() => 1,
+            Operation::Csc() => 1,
+            Operation::Csch() => 1,
+            Operation::Sec() => 1,
+            Operation::Sech() => 1,
+            Operation::Sin() => 1,
+            Operation::Sinh() => 1,
+            Operation::Tan() => 1,
+            Operation::Tanh() => 1,
             Operation::Factorial() => 3,
             Operation::Exponentiation() => 4,
             Operation::UnaryMinus() => 5,
@@ -327,6 +479,33 @@ impl Zumber {
             Operation::Cbrt() => format!("cbrt({})",s1),
             Operation::Fix() => format!("fix({})",s1),
             Operation::Ceil() => format!("ceil({})",s1),
+            Operation::Hypot() => format!("hypot({},{})",s1,s2),
+            Operation::Log() => format!("log({})",s1),
+            Operation::BellNumbers() => format!("bellNumbers({})",s1),
+            Operation::Catalan() => format!("catalan({})",s1),
+            Operation::Composition() => format!("composition({},{})",s1,s2),
+            Operation::Combinations() => format!("combinations({},{})",s1,s2),
+            Operation::LGamma() => format!("lgamma({})",s1),
+            Operation::Erf() => format!("erf({})",s1),
+            Operation::Zeta() => format!("zeta({})",s1),
+            Operation::ACos() => format!("acos({})",s1),
+            Operation::ACosh() => format!("acosh({})",s1),
+            Operation::ASin() => format!("asin({})",s1),
+            Operation::ASinh() => format!("asinh({})",s1),
+            Operation::ATan() => format!("atan({})",s1),
+            Operation::ATanh() => format!("atanh({})",s1),
+            Operation::Cos() => format!("cos({})",s1),
+            Operation::Cosh() => format!("cosh({})",s1),
+            Operation::Cot() => format!("cot({})",s1),
+            Operation::Coth() => format!("coth({})",s1),
+            Operation::Csc() => format!("csc({})",s1),
+            Operation::Csch() => format!("csch({})",s1),
+            Operation::Sec() => format!("sec({})",s1),
+            Operation::Sech() => format!("sech({})",s1),
+            Operation::Sin() => format!("sin({})",s1),
+            Operation::Sinh() => format!("sinh({})",s1),
+            Operation::Tan() => format!("tan({})",s1),
+            Operation::Tanh() => format!("tanh({})",s1),
             Operation::Factorial() => format!("{}!",s1),
             Operation::Exponentiation() => format!("{}^{}",s1,s2),
             Operation::BitwiseNot() => format!("~{}",s1),
@@ -352,7 +531,7 @@ impl Zumber {
     }
 
     fn zero() -> Zumber {
-        Zumber { value: 0f64, operation: Operation::Einheit(), length: 1, vec: Vec::new()}
+        Zumber { value: 0f64, operation: Operation::Einheit(), length: 1, vec: Vec::new(), position: 0 }
     }
 
     fn percentage_test(zumber: &Zumber, tree: &Tree<Zumber>) -> bool {
@@ -363,64 +542,201 @@ impl Zumber {
 
         let mut ret = match operation {
             Operation::Einheit() => {return None}
-            Operation::Grouping() => {let z1 = &tree.i_sorted_nodes[val1_id]; let mut z = Zumber {value: z1.value, operation, length: z1.length, vec: Vec::new()};
+            Operation::Grouping() => {let z1 = &tree.i_sorted_nodes[val1_id]; let mut z = Zumber {value: z1.value, operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
                 z.vec.push(val1_id);
                  z
             }
             Operation::Cube() => {let z1 = &tree.i_sorted_nodes[val1_id];
-                let mut z = Zumber {value: (z1.value.powi(3)), operation, length: z1.length, vec: Vec::new()};
+                let mut z = Zumber {value: (z1.value.powi(3)), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
                 z.vec.push(val1_id);
                 z
             }
             Operation::Sqrt() => {let z1 = &tree.i_sorted_nodes[val1_id];
-                let mut z = Zumber {value: (z1.value.sqrt()), operation, length: z1.length, vec: Vec::new()};
+                let mut z = Zumber {value: (z1.value.sqrt()), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
                 z.vec.push(val1_id);
                 z
             }
             Operation::Cbrt() => {let z1 = &tree.i_sorted_nodes[val1_id];
-                let mut z = Zumber {value: (z1.value.cbrt()), operation, length: z1.length, vec: Vec::new()};
+                let mut z = Zumber {value: (z1.value.cbrt()), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
                 z.vec.push(val1_id);
                 z
             }
             Operation::Fix() => {let z1 = &tree.i_sorted_nodes[val1_id];
-                let mut z = Zumber {value: fix(z1.value), operation, length: z1.length, vec: Vec::new()};
+                let mut z = Zumber {value: fix(z1.value), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
                 z.vec.push(val1_id);
                 z
             }
             Operation::Ceil() => {let z1 = &tree.i_sorted_nodes[val1_id];
-                let mut z = Zumber {value: (z1.value.ceil()), operation, length: z1.length, vec: Vec::new()};
+                let mut z = Zumber {value: (z1.value.ceil()), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
+                z.vec.push(val1_id);
+                z
+            }
+            Operation::Hypot() => {let z1 = &tree.i_sorted_nodes[val1_id]; let z2 = &tree.i_sorted_nodes[val2_id?];
+                let mut z = Zumber {value: sqrt(z1.value.powi(2)+z2.value.powi(2)), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
+                z.vec.push(val1_id);
+                z
+            }
+            Operation::Log() => {let z1 = &tree.i_sorted_nodes[val1_id];
+                let mut z = Zumber {value: z1.value.log(E), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
+                z.vec.push(val1_id);
+                z
+            }
+            Operation::BellNumbers() => {let z1 = &tree.i_sorted_nodes[val1_id];
+                let mut z = Zumber {value: f64::from(bell_number(i32(z1.value)?)), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
+                z.vec.push(val1_id);
+                z
+            }
+            Operation::Catalan() => {let z1 = &tree.i_sorted_nodes[val1_id];
+                if z1.value.round() != z1.value {return None}
+                let mut z = Zumber {value: (catalan(z1.value)), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
+                z.vec.push(val1_id);
+                z
+            }
+            Operation::Composition() => {let z1 = &tree.i_sorted_nodes[val1_id]; let z2 = &tree.i_sorted_nodes[val2_id?];
+                if z1.value.round() != z1.value {return None}
+                let mut z = Zumber {value: composition(z1.value, z2.value), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
+                z.vec.push(val1_id);
+                z
+            }
+            Operation::Combinations() => {let z1 = &tree.i_sorted_nodes[val1_id]; let z2 = &tree.i_sorted_nodes[val2_id?];
+                let mut z = Zumber {value: binomial_coefficient(z1.value, z2.value), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
+                z.vec.push(val1_id);
+                z
+            }
+            Operation::LGamma() => {let z1 = &tree.i_sorted_nodes[val1_id];
+                let mut z = Zumber {value: z1.value.gamma().log(E), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
+                z.vec.push(val1_id);
+                z
+            }
+            Operation::Erf() => {let z1 = &tree.i_sorted_nodes[val1_id];
+                let mut z = Zumber {value: z1.value.erf().log(E), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
+                z.vec.push(val1_id);
+                z
+            }
+            Operation::Zeta() => {let z1 = &tree.i_sorted_nodes[val1_id];
+                let mut z = Zumber {value: zeta(z1.value), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
+                z.vec.push(val1_id);
+                z
+            }
+            Operation::ACos() => {let z1 = &tree.i_sorted_nodes[val1_id];
+                let mut z = Zumber {value: z1.value.acos(), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
+                z.vec.push(val1_id);
+                z
+            }
+            Operation::ACosh() => {let z1 = &tree.i_sorted_nodes[val1_id];
+                let mut z = Zumber {value: z1.value.acosh(), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
+                z.vec.push(val1_id);
+                z
+            }
+            Operation::ASin() => {let z1 = &tree.i_sorted_nodes[val1_id];
+                let mut z = Zumber {value: z1.value.asin(), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
+                z.vec.push(val1_id);
+                z
+            }
+            Operation::ASinh() => {let z1 = &tree.i_sorted_nodes[val1_id];
+                let mut z = Zumber {value: z1.value.asinh(), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
+                z.vec.push(val1_id);
+                z
+            }
+            Operation::ATan() => {let z1 = &tree.i_sorted_nodes[val1_id];
+                let mut z = Zumber {value: z1.value.atan(), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
+                z.vec.push(val1_id);
+                z
+            }
+            Operation::ATanh() => {let z1 = &tree.i_sorted_nodes[val1_id];
+                let mut z = Zumber {value: z1.value.atanh(), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
+                z.vec.push(val1_id);
+                z
+            }
+            Operation::Cos() => {let z1 = &tree.i_sorted_nodes[val1_id];
+                let mut z = Zumber {value: z1.value.cos(), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
+                z.vec.push(val1_id);
+                z
+            }
+            Operation::Cosh() => {let z1 = &tree.i_sorted_nodes[val1_id];
+                let mut z = Zumber {value: z1.value.cosh(), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
+                z.vec.push(val1_id);
+                z
+            }
+            Operation::Cot() => {let z1 = &tree.i_sorted_nodes[val1_id];
+                let mut z = Zumber {value: 1f64/z1.value.tan(), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
+                z.vec.push(val1_id);
+                z
+            }
+            Operation::Coth() => {let z1 = &tree.i_sorted_nodes[val1_id];
+                let mut z = Zumber {value: 1f64/z1.value.tanh(), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
+                z.vec.push(val1_id);
+                z
+            }
+            Operation::Csc() => {let z1 = &tree.i_sorted_nodes[val1_id];
+                let mut z = Zumber {value: 1f64/z1.value.sin(), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
+                z.vec.push(val1_id);
+                z
+            }
+            Operation::Csch() => {let z1 = &tree.i_sorted_nodes[val1_id];
+                let mut z = Zumber {value: 1f64/z1.value.sinh(), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
+                z.vec.push(val1_id);
+                z
+            }
+            Operation::Sec() => {let z1 = &tree.i_sorted_nodes[val1_id];
+                let mut z = Zumber {value: 1f64/z1.value.cos(), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
+                z.vec.push(val1_id);
+                z
+            }
+            Operation::Sech() => {let z1 = &tree.i_sorted_nodes[val1_id];
+                let mut z = Zumber {value: 1f64/z1.value.cosh(), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
+                z.vec.push(val1_id);
+                z
+            }
+            Operation::Sin() => {let z1 = &tree.i_sorted_nodes[val1_id];
+                let mut z = Zumber {value: z1.value.sin(), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
+                z.vec.push(val1_id);
+                z
+            }
+            Operation::Sinh() => {let z1 = &tree.i_sorted_nodes[val1_id];
+                let mut z = Zumber {value: z1.value.sinh(), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
+                z.vec.push(val1_id);
+                z
+            }
+            Operation::Tan() => {let z1 = &tree.i_sorted_nodes[val1_id];
+                let mut z = Zumber {value: z1.value.tan(), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
+                z.vec.push(val1_id);
+                z
+            }
+            Operation::Tanh() => {let z1 = &tree.i_sorted_nodes[val1_id];
+                let mut z = Zumber {value: z1.value.tanh(), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
                 z.vec.push(val1_id);
                 z
             }
             Operation::Factorial() => {let z1 = &tree.i_sorted_nodes[val1_id];
                 if z1.operation.prec() > 3 {return None}
-                let mut z = Zumber {value: (z1.value+1f64).gamma(), operation, length: z1.length, vec: Vec::new()};
+                let mut z = Zumber {value: (z1.value+1f64).gamma(), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
                 z.vec.push(val1_id);
                 z
             }
             Operation::Exponentiation() => {let z1 = &tree.i_sorted_nodes[val1_id]; let z2 = &tree.i_sorted_nodes[val2_id?];
                 if z1.operation.prec() > 4 {return None}
                 if z2.operation.prec() == 4 || z2.operation.prec() > 5 {return None}
-                let mut z = Zumber {value: (z1.value).powf(z2.value), operation, length: z1.length + z2.length, vec: Vec::new()};
+                let mut z = Zumber {value: (z1.value).powf(z2.value), operation, length: z1.length + z2.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
                 z.vec.push(val1_id);
                 z.vec.push(val2_id?);
                 z
             }
             Operation::UnaryMinus() => {let z1 = &tree.i_sorted_nodes[val1_id];
                 if z1.operation.prec() > 5 {return None}
-                let mut z = Zumber {value: -z1.value, operation, length: z1.length, vec: Vec::new()};
+                let mut z = Zumber {value: -z1.value, operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
                 z.vec.push(val1_id);
                 z
             }
             Operation::BitwiseNot() => {let z1 = &tree.i_sorted_nodes[val1_id];
                 if z1.operation.prec() > 5 {return None}
-                let mut z = Zumber {value: f64::from(!i32(z1.value)?), operation, length: tree.i_sorted_nodes[val1_id].length, vec: Vec::new()};
+                let mut z = Zumber {value: f64::from(!i32(z1.value)?), operation, length: tree.i_sorted_nodes[val1_id].length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
                 z.vec.push(val1_id);
                 z
             }
             Operation::UnaryPercentage() => {let z1 = &tree.i_sorted_nodes[val1_id];
                 if z1.operation.prec() > 5 {return None}
-                let mut z = Zumber {value: z1.value/100f64, operation, length: z1.length, vec: Vec::new()};
+                let mut z = Zumber {value: z1.value/100f64, operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
                 z.vec.push(val1_id);
                 z
             }
@@ -428,7 +744,7 @@ impl Zumber {
                 if z1.operation.prec() == 6 || z1.operation.prec() > 7 || Self::percentage_test(z1, tree) {return None}
                 if z2.operation.prec() > 7 {return None}
                 if !(z1.operation.prec() == 0 || z1.operation.prec() == 3 || z2.operation.prec() == 0) {return None}
-                let mut z = Zumber {value: z1.value*z2.value, operation, length: z1.length+z2.length, vec: Vec::new()};
+                let mut z = Zumber {value: z1.value*z2.value, operation, length: z1.length+z2.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
                 z.vec.push(val1_id);
                 z.vec.push(val2_id?);
                 z
@@ -436,7 +752,7 @@ impl Zumber {
             Operation::Multiply() => {let z1 = &tree.i_sorted_nodes[val1_id]; let z2 = &tree.i_sorted_nodes[val2_id?];
                 if z1.operation.prec() > 8 {return None}
                 if z2.operation.prec() > 7 {return None}
-                let mut z = Zumber {value: z1.value*z2.value, operation, length: z1.length+z2.length, vec: Vec::new()};
+                let mut z = Zumber {value: z1.value*z2.value, operation, length: z1.length+z2.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
                 z.vec.push(val1_id);
                 z.vec.push(val2_id?);
                 z
@@ -444,7 +760,7 @@ impl Zumber {
             Operation::Divide() => {let z1 = &tree.i_sorted_nodes[val1_id]; let z2 = &tree.i_sorted_nodes[val2_id?];
                 if z1.operation.prec() > 8 {return None}
                 if z2.operation.prec() > 7 {return None}
-                let mut z = Zumber {value: z1.value/z2.value, operation, length: z1.length+z2.length, vec: Vec::new()};
+                let mut z = Zumber {value: z1.value/z2.value, operation, length: z1.length+z2.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
                 z.vec.push(val1_id);
                 z.vec.push(val2_id?);
                 z
@@ -452,7 +768,7 @@ impl Zumber {
             Operation::Modulo() => {let z1 = &tree.i_sorted_nodes[val1_id]; let z2 = &tree.i_sorted_nodes[val2_id?];
                 if z1.operation.prec() > 8 {return None}
                 if z2.operation.prec() > 7 {return None}
-                let mut z = Zumber {value: z1.value%z2.value, operation, length: z1.length+z2.length, vec: Vec::new()};
+                let mut z = Zumber {value: z1.value%z2.value, operation, length: z1.length+z2.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
                 z.vec.push(val1_id);
                 z.vec.push(val2_id?);
                 z
@@ -461,7 +777,7 @@ impl Zumber {
                 if z1.operation.prec() > 9 || z1.operation.prec() == 6 || Self::percentage_test(z1, tree) {return None}
                 if z2.operation.prec() > 8 {return None}
                 let z3 = if z2.operation.prec() == 6 { z1.value*(z2.value/100f64) } else {z2.value};
-                let mut z = Zumber {value: z1.value+z3, operation, length: z1.length+z2.length, vec: Vec::new()};
+                let mut z = Zumber {value: z1.value+z3, operation, length: z1.length+z2.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
                 z.vec.push(val1_id);
                 z.vec.push(val2_id?);
                 z
@@ -470,7 +786,7 @@ impl Zumber {
                 if z1.operation.prec() > 9 || z1.operation.prec() == 6 || Self::percentage_test(z1, tree) {return None}
                 if z2.operation.prec() > 8 {return None}
                 let z3 = if z2.operation.prec() == 6 { z1.value*(z2.value/100f64) } else {z2.value};
-                let mut z = Zumber {value: z1.value-z3, operation, length: z1.length+z2.length, vec: Vec::new()};
+                let mut z = Zumber {value: z1.value-z3, operation, length: z1.length+z2.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
                 z.vec.push(val1_id);
                 z.vec.push(val2_id?);
                 z
@@ -480,7 +796,7 @@ impl Zumber {
                 if z2.operation.prec() > 10 {return None}
                 if z2.value < 0f64 {return None}
                 if z1.value > 4294967295f64 {return None}
-                let mut z = Zumber {value: f64::from(Wrapping(i32(z1.value)?).rotate_left(i32(z2.value)? as u32).0), operation, length: z1.length+z2.length, vec: Vec::new()};
+                let mut z = Zumber {value: f64::from(Wrapping(i32(z1.value)?).rotate_left(i32(z2.value)? as u32).0), operation, length: z1.length+z2.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
                 z.vec.push(val1_id);
                 z.vec.push(val2_id?);
                 z
@@ -490,7 +806,7 @@ impl Zumber {
                 if z2.operation.prec() > 10 {return None}
                 if z2.value < 0f64 {return None}
                 if z1.value > 4294967295f64 {return None}
-                let mut z = Zumber {value: f64::from(Wrapping(i32(z1.value)?).rotate_right(i32(z2.value)? as u32).0), operation, length: z1.length+z2.length, vec: Vec::new()};
+                let mut z = Zumber {value: f64::from(Wrapping(i32(z1.value)?).rotate_right(i32(z2.value)? as u32).0), operation, length: z1.length+z2.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
                 z.vec.push(val1_id);
                 z.vec.push(val2_id?);
                 z
@@ -499,7 +815,7 @@ impl Zumber {
                 if z1.operation.prec() > 11 {return None}
                 if z2.operation.prec() > 10 {return None}
                 if z2.value < 0f64 {return None}
-                let mut z = Zumber {value: f64::from(Wrapping(u32::from_be_bytes(i32(z1.value)?.to_be_bytes())).rotate_right(i32(z2.value)? as u32).0), operation, length: z1.length+z2.length, vec: Vec::new()};
+                let mut z = Zumber {value: f64::from(Wrapping(u32::from_be_bytes(i32(z1.value)?.to_be_bytes())).rotate_right(i32(z2.value)? as u32).0), operation, length: z1.length+z2.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
                 z.vec.push(val1_id);
                 z.vec.push(val2_id?);
                 z
@@ -507,7 +823,7 @@ impl Zumber {
             Operation::BitAnd() => {let z1 = &tree.i_sorted_nodes[val1_id]; let z2 = &tree.i_sorted_nodes[val2_id?];
                 if z1.operation.prec() > 12 {return None}
                 if z2.operation.prec() > 11 {return None}
-                let mut z = Zumber {value: f64::from(i32(z1.value)?&i32(z2.value)?), operation, length: z1.length+z2.length, vec: Vec::new()};
+                let mut z = Zumber {value: f64::from(i32(z1.value)?&i32(z2.value)?), operation, length: z1.length+z2.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
                 z.vec.push(val1_id);
                 z.vec.push(val2_id?);
                 z
@@ -515,7 +831,7 @@ impl Zumber {
             Operation::BitXor() => {let z1 = &tree.i_sorted_nodes[val1_id]; let z2 = &tree.i_sorted_nodes[val2_id?];
                 if z1.operation.prec() > 13 {return None}
                 if z2.operation.prec() > 12 {return None}
-                let mut z = Zumber {value: f64::from(i32(z1.value)?^i32(z2.value)?), operation, length: z1.length+z2.length, vec: Vec::new()};
+                let mut z = Zumber {value: f64::from(i32(z1.value)?^i32(z2.value)?), operation, length: z1.length+z2.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
                 z.vec.push(val1_id);
                 z.vec.push(val2_id?);
                 z
@@ -523,7 +839,7 @@ impl Zumber {
             Operation::BitOr() => {let z1 = &tree.i_sorted_nodes[val1_id]; let z2 = &tree.i_sorted_nodes[val2_id?];
                 if z1.operation.prec() > 14 {return None}
                 if z2.operation.prec() > 13 {return None}
-                let mut z = Zumber {value: f64::from(i32(z1.value)?|i32(z2.value)?), operation, length: z1.length+z2.length, vec: Vec::new()};
+                let mut z = Zumber {value: f64::from(i32(z1.value)?|i32(z2.value)?), operation, length: z1.length+z2.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
                 z.vec.push(val1_id);
                 z.vec.push(val2_id?);
                 z
