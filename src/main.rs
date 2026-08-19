@@ -129,7 +129,7 @@ fn check_against_remove(zum: &Zumber, vec: &mut Vec<Zumber>) -> bool {
     let mut removal_vec: Vec<usize> = Vec::new();
     let check: bool;
 
-    check = vec.iter().filter(|a| {(a.value - zum.value).abs() < 0.00000001f64})
+    check = vec.iter().filter(|a| {(a.value - zum.value).abs() < 0.00000001f64 || zum.value.abs() > 1000000000f64})
         .filter(|b| {
         if b.length == zum.length && b.operation.prec() > zum.operation.prec() {
             removal_vec.push(vec.iter().position(|v| b.vec == v.vec && b.value == v.value).unwrap());
@@ -147,7 +147,7 @@ fn check_against_remove(zum: &Zumber, vec: &mut Vec<Zumber>) -> bool {
 
 fn check_against(zum: &Zumber, vec: &Vec<Zumber>) -> bool {
     let check: bool;
-    check = vec.iter().filter(|a| {(a.value - zum.value).abs() < 0.00000001f64})
+    check = vec.iter().filter(|a| {(a.value - zum.value).abs() < 0.00000001f64 || zum.value.abs() > 1000000000f64})
         .filter(|b| {
             !(b.length + 2 > zum.length && b.operation.prec() > zum.operation.prec())
         }).filter(|c| {
