@@ -736,6 +736,7 @@ impl Zumber {
             }
             Operation::Factorial() => {let z1 = &tree.i_sorted_nodes[val1_id];
                 if z1.operation.prec() > 3 {return None}
+                if z1.value < 0.0 {return None}
                 let mut z = Zumber {value: (z1.value+1f64).gamma(), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
                 z.vec.push(val1_id);
                 z
