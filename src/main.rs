@@ -20,18 +20,30 @@ fn main() {
 
     let mut t: Tree<Zumber> = announce_einheit();
     let mut char_target: usize = 1;
-    let max_char: usize = 10+1;
+    let max_char: usize = 19+1;
     let ops = Operation::summon_sorted_operations();
     let mut ops_temp;
     let mut temp_vec: Vec<Zumber> = Vec::new();
+
+    t.index_changes.push(1);
 
     while char_target < max_char {
         for zum in &t.i_sorted_nodes {
             ops_temp = ops.iter().filter(|o| o.len() <= char_target - zum.length);
             for op in ops_temp {
-                if op.is_binary() {
-                    for zum2 in Tree::<Zumber>::select_zumbers(&t, char_target - zum.length - op.len(), op.prec()) {
-                        if (char_target == zum.length + op.len() + zum2.length) {
+                if op.is_binary() && zum.length + op.len() != char_target {
+                    let sel_zum_low;
+                    let sel_zum_high = *t.index_changes.get(char_target-(op.len()+zum.length)).unwrap()-1;
+
+                    if char_target-(op.len()+zum.length) == 1 {
+                        sel_zum_low = 0;
+                    } else {
+                        sel_zum_low = *t.index_changes.get(char_target-(op.len()+zum.length)-1).unwrap();
+                    }
+
+
+                    for zum2 in &t.i_sorted_nodes[sel_zum_low..sel_zum_high] {
+                        if (zum2.operation.prec() < op.prec() || (zum2.operation.prec() == 5 && op.prec() == 4 )) {
                             let z = Zumber::operate(
                                 *op,
                                 zum.position,
@@ -73,6 +85,8 @@ fn main() {
             z.position += i;
         });
 
+        if temp_vec.last().is_some() {t.index_changes.push(temp_vec.last().unwrap().position + 1);} else {t.index_changes.push(1);}
+
         fs::write(
             (char_target.to_string()+"_counting.txt"),
             display_tree(temp_vec.iter().collect(), &t)
@@ -85,7 +99,7 @@ fn main() {
 
 
     println!("\n\n\n\n Integers:");
-    let ints: Tree<&Zumber> = Tree {i_sorted_nodes: t.i_sorted_nodes.iter().filter(|a| i32(a.value).is_some() && 0f64 < a.value && a.value < 200f64).collect()};
+    let ints: Tree<&Zumber> = Tree {i_sorted_nodes: t.i_sorted_nodes.iter().filter(|a| i32(a.value).is_some() && 0f64 < a.value && a.value < 200f64).collect(), index_changes: Vec::new()};
 
     let mut new_ints = ints.i_sorted_nodes.clone();
     new_ints.sort_by(|a, b| a.value.total_cmp(&b.value).then(a.length.cmp(&b.length)));
@@ -207,7 +221,8 @@ enum Operation {
 }
 
 struct Tree<T> {
-    i_sorted_nodes: Vec<T>
+    i_sorted_nodes: Vec<T>,
+    index_changes: Vec<usize>
 }
 
 #[derive(Clone)]
@@ -233,13 +248,14 @@ impl<T> Tree<T> {
 
 impl Tree<Zumber> {
     fn select_zumbers(&self, len: usize, prec: i8) -> Vec<&Zumber> {
+        let a: Vec<usize>;
         self.i_sorted_nodes.iter().filter(|o| o.length <= len && (o.operation.prec() <= prec || o.operation.prec() == 0 || o.operation.prec() == 1 || (o.operation.prec() == 5 && prec == 4) )).collect::<Vec<&Zumber>>()
     }
 }
 
 impl Tree<Zumber> {
     fn new_zumber_tree() -> Self {
-        let mut tree = Tree {i_sorted_nodes: vec!(Zumber::zero())};
+        let mut tree = Tree {i_sorted_nodes: vec!(Zumber::zero()), index_changes: Vec::new()};
         tree
     }
 }
@@ -582,6 +598,7 @@ impl Zumber {
                 z
             }
             Operation::BellNumbers() => {let z1 = &tree.i_sorted_nodes[val1_id];
+                if z1.value <= 0f64 {return None;}
                 let mut z = Zumber {value: f64::from(bell_number(i32(z1.value)?)), operation, length: z1.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position};
                 z.vec.push(val1_id);
                 z
@@ -851,7 +868,7 @@ impl Zumber {
 }
 fn announce_einheit<'a>() -> Tree<Zumber> {
     println!("Preparing to Announce");
-    let mut tree: Tree<Zumber> = Tree::new_zumber_tree();
+    let tree: Tree<Zumber> = Tree::new_zumber_tree();
     println!("EINHEIT!");
     tree
 }
