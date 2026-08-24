@@ -16,11 +16,11 @@ use strum::{EnumIter, IntoEnumIterator};
 use spfunc::zeta::zeta;
 
 fn main() {
-    println!("{}", ((-1f64.abs() - -1f64.round().abs())*100000000f64));
+    println!("{}", 1i32.wrapping_shl(5));
 
     let mut t: Tree<Zumber> = announce_einheit();
     let mut char_target: usize = 1;
-    let max_char: usize = 16+1;
+    let max_char: usize = 22+1;
     let ops = Operation::summon_sorted_operations();
     let mut ops_temp;
     let mut temp_vec: Vec<Zumber> = Vec::new();
@@ -821,7 +821,7 @@ impl Zumber {
                 if z2.operation.prec() > 10 {return None}
                 if z2.value < 0f64 {return None}
                 if z1.value > 4294967295f64 {return None}
-                let mut z = Zumber {value: f64::from(i32(z1.value)?.checked_shl(i32(z2.value)? as u32)?), operation, length: z1.length+z2.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position, ends_with_percent: z2.ends_with_percent, allows_implicit_mult: false};
+                let mut z = Zumber {value: f64::from(i32(z1.value)?.wrapping_shl(i32(z2.value)? as u32)), operation, length: z1.length+z2.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position, ends_with_percent: z2.ends_with_percent, allows_implicit_mult: false};
                 z.vec.push(val1_id);
                 z.vec.push(val2_id?);
                 z
@@ -831,7 +831,7 @@ impl Zumber {
                 if z2.operation.prec() > 10 {return None}
                 if z2.value < 0f64 {return None}
                 if z1.value > 4294967295f64 {return None}
-                let mut z = Zumber {value: f64::from(i32(z1.value)?.checked_shr(i32(z2.value)? as u32)?), operation, length: z1.length+z2.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position, ends_with_percent: z2.ends_with_percent, allows_implicit_mult: false};
+                let mut z = Zumber {value: f64::from(i32(z1.value)?.wrapping_shr(i32(z2.value)? as u32)), operation, length: z1.length+z2.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position, ends_with_percent: z2.ends_with_percent, allows_implicit_mult: false};
                 z.vec.push(val1_id);
                 z.vec.push(val2_id?);
                 z
