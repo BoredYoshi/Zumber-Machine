@@ -7,25 +7,27 @@
 extern crate core;
 
 use core::f64::math::sqrt;
+use std::collections::HashMap;
 use std::f64::consts::E;
 use std::fmt::{Display};
 use std::fs;
 use std::num::Wrapping;
+use std::ops::BitAnd;
 use dahl_bellnumber::bell;
 use strum::{EnumIter, IntoEnumIterator};
 use spfunc::zeta::zeta;
 
 fn main() {
-    println!("{}", 1i32.wrapping_shl(5));
-
     let mut t: Tree<Zumber> = announce_einheit();
     let mut char_target: usize = 1;
-    let max_char: usize = 22+1;
+    let max_char: usize = 8+1;
     let ops = Operation::summon_sorted_operations();
     let mut ops_temp;
-    let mut temp_vec: Vec<Zumber> = Vec::new();
 
-    t.index_changes.push(1);
+    println!("{:X}", 0.00000001f64.to_bits());
+
+
+    t.index_changes.push(0);
 
     if !fs::exists("output").unwrap() {
         fs::create_dir(
@@ -35,17 +37,25 @@ fn main() {
 
 
     while char_target < max_char {
+        let mut temp_vec: Vec<Option<Zumber>> = Vec::new();
+        let mut temp_hash: HashMap<Zumber, Vec<usize>> = HashMap::new();
+        let mut i = 0;
         for zum in &t.i_sorted_nodes {
             ops_temp = ops.iter().filter(|o| o.len() <= char_target - zum.length);
             for op in ops_temp {
-                if op.is_binary() && zum.length + op.len() != char_target {
-                    let sel_zum_low;
-                    let sel_zum_high = *t.index_changes.get(char_target-(op.len()+zum.length)).unwrap();
 
-                    if char_target-(op.len()+zum.length) == 1 {
-                        sel_zum_low = 0;
+                if op.prec() == 8 {
+                    println!("hi")
+                }
+
+                if op.is_binary() && zum.length + op.len() != char_target {
+                    let sel_zum_low= *t.index_changes.get(char_target-(op.len()+zum.length)).unwrap();
+                    let sel_zum_high;
+
+                    if char_target-(op.len()+zum.length) == t.index_changes.len() - 1 {
+                        sel_zum_high = t.i_sorted_nodes.last().unwrap().position;
                     } else {
-                        sel_zum_low = *t.index_changes.get(char_target-(op.len()+zum.length)-1).unwrap();
+                        sel_zum_high = *t.index_changes.get(char_target-(op.len()+zum.length)+1).unwrap();
                     }
 
                     /*if (char_target == 7) {
@@ -63,59 +73,91 @@ fn main() {
                             );
 
                             if z.is_some() {
-                                let z2 = &z.unwrap();
-                                if z2.value.is_finite() && Tree::<Zumber>::check_number(&t, z2) && check_against_remove(&z2, &mut temp_vec) {
-                                    temp_vec.push(z2.clone());
+                                let z2 = z.unwrap();
+                                if z2.value.is_finite() && Tree::<Zumber>::check_number(&t, &z2) && check_against_temp_vec(&z2, &mut temp_vec, &temp_hash) {
+                                    let mut temp;
+                                    if temp_hash.contains_key(&z2) {
+                                        temp = temp_hash.get(&z2).unwrap().clone();
+                                    } else {
+                                        temp = vec!(i)
+                                    }
+                                    temp.push(i);
+                                    temp_vec.push(Some(z2.clone()));
+                                    temp_hash.insert(z2, temp);
+
+                                    i+=1;
                                 }
                             }
                         }
                     }
-                } else {
-                    if (char_target == zum.length + op.len()) {
-                        let z = Zumber::operate(
-                            *op,
-                            zum.position,
-                            None,
-                            &t
-                        );
+                } else if char_target == zum.length + op.len() {
+                    let z = Zumber::operate(
+                        *op,
+                        zum.position,
+                        None,
+                        &t
+                    );
 
-                        if z.is_some() {
-                            let z2 = &z.unwrap();
-                            if z2.value.is_finite() && Tree::<Zumber>::check_number(&t, z2) && check_against_remove(&z2, &mut temp_vec)  {
-                                temp_vec.push(z2.clone());
+                    if z.is_some() {
+                        let z2 = z.unwrap();
+                        if z2.value.is_finite() && Tree::<Zumber>::check_number(&t, &z2) && check_against_temp_vec(&z2, &mut temp_vec, &temp_hash) {
+                            let mut temp;
+                            if temp_hash.contains_key(&z2) {
+                                temp = temp_hash.get(&z2).unwrap().clone();
+                            } else {
+                                temp = vec!(i)
                             }
+                            temp.push(i);
+                            temp_vec.push(Some(z2.clone()));
+                            temp_hash.insert(z2, temp);
+
+                            i+=1;
                         }
                     }
                 }
+
             }
         }
 
-        let mut i = 0;
-        temp_vec.iter_mut().for_each(|z| {
-            i += 1;
-            z.position += i;
+        i = 0;
+
+
+        temp_vec.iter().flat_map(|a| a.iter()).for_each(|z| {
+            t.i_sorted_nodes.push(z.clone())
         });
 
-        if temp_vec.last().is_some() {t.index_changes.push(temp_vec.last().unwrap().position + 1);} else {t.index_changes.push(1);}
+        temp_vec.iter_mut().for_each(|z| {
+            if z.is_some() {
+                i += 1;
+                let temp_z = t.i_sorted_nodes.get_mut(z.clone().unwrap().position + i).unwrap();
+                temp_z.position += i;
+                if t.zum_hash.contains_key(temp_z) {
+                    t.zum_hash.get_mut(temp_z).unwrap().push(temp_z.position);
+                } else {
+                    t.zum_hash.insert(temp_z.clone(), vec!(temp_z.position));
+                }
+            }
+
+        });
+
+        if temp_vec.last().is_some() {t.index_changes.push(temp_vec.last().unwrap().as_ref().unwrap().position + 1);} else {t.index_changes.push(0);}
 
         fs::write(
             format!("./output/{}_counting.txt",char_target),
-            display_tree(temp_vec.iter().collect(), &t)
+            display_tree(temp_vec.iter().flat_map(|a| a.iter()).collect(), &t)
         ).expect("PANIC FOR VERY GOOD REASON");
 
         fs::write(
             format!("./output/{}_counting_int.txt",char_target),
-            display_tree(temp_vec.iter().filter(|a| (a.value - a.value.round()).abs() < 0.00000001f64 && 0f64 < a.value && a.value < 10000f64).collect(), &t)
+            display_tree(temp_vec.iter().flat_map(|a| a.iter()).filter(|a| (a.value - a.value.round()).abs() < 0.00000001f64 && 0f64 < a.value && a.value < 10000f64).collect(), &t)
         ).expect("PANIC FOR VERY GOOD REASON");
 
-        t.i_sorted_nodes.append(&mut temp_vec);
-        temp_vec = Vec::new();
         char_target += 1;
     }
 
 
     println!("\n\n\n\n Integers:");
-    let ints: Tree<&Zumber> = Tree {i_sorted_nodes: t.i_sorted_nodes.iter().filter(|a| (a.value - a.value.round()).abs() < 0.00000001f64 && 0f64 < a.value && a.value < 10000f64).collect(), index_changes: Vec::new()};
+    let ints: Tree<&Zumber> = Tree {i_sorted_nodes: t.i_sorted_nodes.iter().filter(|a| (a.value - a.value.round()).abs() < 0.00000001f64 && 0f64 < a.value && a.value < 10000f64).collect(), index_changes: Vec::new(), zum_hash: HashMap::new() };
 
     let mut new_ints = ints.i_sorted_nodes.clone();
     new_ints.sort_by(|a, b| a.value.total_cmp(&b.value).then(a.length.cmp(&b.length)));
@@ -123,37 +165,41 @@ fn main() {
         "./output/counting.txt",
         display_tree(new_ints, &t)
     ).expect("TODO: panic message");
-    }
-
-fn check_against_remove(zum: &Zumber, vec: &mut Vec<Zumber>) -> bool {
-    let mut removal_vec: Vec<usize> = Vec::new();
-    let check: bool;
-
-    check = vec.iter().filter(|a| {(a.value - zum.value).abs() < 0.00000001f64 || zum.value.abs() > 1e48f64})
-        .filter(|b| {
-        if b.length == zum.length && b.operation.prec() > zum.operation.prec() {
-            removal_vec.push(vec.iter().position(|v| b.vec == v.vec && b.value == v.value).unwrap());
-        }
-        !(b.length + 2 > zum.length && b.operation.prec() > zum.operation.prec())
-    }).filter(|c| {
-        !(c.length + 2 == zum.length && zum.operation.prec() < 3)
-    }).peekable().peek().is_none();
-
-    removal_vec.iter().for_each(|z| {
-        vec.remove(*z);
-    });
-    check
 }
 
-fn check_against(zum: &Zumber, vec: &Vec<Zumber>) -> bool {
-    let check: bool;
-    check = vec.iter().filter(|a| {(a.value - zum.value).abs() < 0.00000001f64 || zum.value.abs() > 1e48f64})
-        .filter(|b| {
-            !(b.length + 2 > zum.length && b.operation.prec() > zum.operation.prec())
-        }).filter(|c| {
-        !(c.length + 2 == zum.length && zum.operation.prec() < 3)
-    }).peekable().peek().is_none();
-    check
+fn check_against_temp_vec(zum: &Zumber, vec: &mut Vec<Option<Zumber>>, hash: &HashMap<Zumber, Vec<usize>>) -> bool {
+    if hash.contains_key(&zum) {
+        let mut check: bool = true;
+        for i in hash.get(&zum).unwrap() {
+            let z = vec.get(*i).unwrap();
+            if z.is_some() && !(z.clone().unwrap().operation.prec() > zum.operation.prec()) {
+                check = false;
+                break;
+            } else {
+                vec[*i] = None;
+            }
+        }
+        check
+    } else {
+        true
+    }
+}
+
+fn check_against(zum: &Zumber, vec: &Vec<Zumber>, hash: &HashMap<Zumber, Vec<usize>>) -> bool {
+    if hash.contains_key(&zum) {
+        let mut check: bool = true;
+        for i in hash.get(zum).unwrap() {
+            let z = vec.get(*i).unwrap();
+            if !((z.length + 1 >= zum.length && z.operation.prec() > zum.operation.prec()) || (z.length == zum.length - 2 && zum.operation.prec() < 3)) {
+                check = false;
+                break;
+            }
+        }
+        check
+    } else {
+        if zum.value == 0f64 {return false}
+        true
+    }
 }
 
 fn display_tree(vec: Vec<&Zumber>, t: &Tree<Zumber>) -> String {
@@ -238,7 +284,8 @@ enum Operation {
 
 struct Tree<T> {
     i_sorted_nodes: Vec<T>,
-    index_changes: Vec<usize>
+    index_changes: Vec<usize>,
+    zum_hash: HashMap<Zumber, Vec<usize>>,
 }
 
 #[derive(Clone)]
@@ -260,18 +307,19 @@ impl Display for Operation {
 
 impl<T> Tree<T> {
     fn check_number(this: &Tree<Zumber>, z: &Zumber) -> bool {
-        check_against(z, &this.i_sorted_nodes)
+        check_against(z, &this.i_sorted_nodes, &this.zum_hash)
     }
 }
 
 impl Tree<Zumber> {
     fn new_zumber_tree() -> Self {
-        let mut tree = Tree {i_sorted_nodes: vec!(Zumber::zero()), index_changes: Vec::new()};
+        let mut tree = Tree {i_sorted_nodes: vec!(Zumber::zero()), index_changes: Vec::new(), zum_hash : HashMap::new() };
+        tree.zum_hash.insert(tree.i_sorted_nodes.last().unwrap().clone(), vec!(tree.i_sorted_nodes.last().unwrap().position));
         tree
     }
 }
 
-impl<'a> Operation {
+impl Operation {
     fn is_binary(&self) -> bool {
         match *self {
             Operation::Einheit() => false,
@@ -487,6 +535,20 @@ fn create_display(z: &Zumber) -> String{
     let vec_1; if z.vec.get(1).is_some() {vec_1 = ", ".to_string()+z.vec.get(1).expect("lies").to_string().as_str()} else {vec_1 = "".to_string()}
     z.value.to_string()+" : [len: "+z.length.to_string().as_str()+", oper: "+z.operation.to_string().as_str()+"] ["+vec_0.as_str()+vec_1.as_str()+"]"
 }
+
+impl std::hash::Hash for Zumber {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        (self.value.to_bits()&0xfffffffffffff000).hash(state);
+    }
+}
+
+impl PartialEq<Self> for Zumber {
+    fn eq(&self, other: &Self) -> bool {
+        if (self.value - other.value).abs() < 0.00000001f64 { true } else { false }
+    }
+}
+
+impl Eq for Zumber {}
 
 impl Zumber {
     fn write_operation(&self, tree: &Tree<Zumber>) -> String {
@@ -877,7 +939,7 @@ impl Zumber {
 }
 fn announce_einheit<'a>() -> Tree<Zumber> {
     println!("Preparing to Announce");
-    let tree: Tree<Zumber> = Tree::new_zumber_tree();
+    let mut tree: Tree<Zumber> = Tree::new_zumber_tree();
     println!("EINHEIT!");
     tree
 }
