@@ -22,7 +22,7 @@ use spfunc::zeta::zeta;
 fn main() {
     let mut t: Tree<Zumber> = announce_einheit();
     let mut char_target: usize = 1;
-    let max_char: usize = 22+1;
+    let max_char: usize = 19+1;
     let ops = Operation::summon_sorted_operations();
     let mut ops_temp;
 
@@ -44,7 +44,7 @@ fn main() {
         let mut i = 0;
         println!("beginning new set with target {} \n", char_target);
         for zum in &t.i_sorted_nodes {
-            print!("{} ", zum.value);
+            //print!("{} ", zum.value);
             ops_temp = ops.iter().filter(|o| o.len() <= char_target - zum.length);
             for op in ops_temp {
                 if op.is_binary() && zum.length + op.len() != char_target {
@@ -74,7 +74,7 @@ fn main() {
                             if z.is_some() {
                                 let z2 = z.unwrap();
                                 //print!("[{}] ", z2.value);
-                                if z2.value.is_finite() && z2.value.abs() > 0.0000000001f64 && z2.value.abs() < 1e40 && Tree::<Zumber>::check_number(&t, &z2) && check_against_temp_vec(&z2, &mut temp_vec, &temp_hash) {
+                                if z2.value.is_finite() && z2.value.abs() > 0.00000001f64 && z2.value.abs() < 1e40 && Tree::<Zumber>::check_number(&t, &z2) && check_against_temp_vec(&z2, &mut temp_vec, &temp_hash) {
                                     let mut temp;
                                     if temp_hash.contains_key(&z2) {
                                         temp = temp_hash.get(&z2).unwrap().clone();
@@ -101,7 +101,7 @@ fn main() {
                     if z.is_some() {
                         let z2 = z.unwrap();
                         //print!("[{}] ", z2.value);
-                        if z2.value.is_finite() && z2.value.abs() > 0.0000000001f64 && z2.value.abs() < 1e40 && Tree::<Zumber>::check_number(&t, &z2) && check_against_temp_vec(&z2, &mut temp_vec, &temp_hash) {
+                        if z2.value.is_finite() && z2.value.abs() > 0.00000001f64 && z2.value.abs() < 1e40 && Tree::<Zumber>::check_number(&t, &z2) && check_against_temp_vec(&z2, &mut temp_vec, &temp_hash) {
                             let mut temp;
                             if temp_hash.contains_key(&z2) {
                                 temp = temp_hash.get(&z2).unwrap().clone();
@@ -546,7 +546,8 @@ fn create_display(z: &Zumber) -> String{
 
 impl std::hash::Hash for Zumber {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        (self.value.to_bits()&0xfffffffff000000).hash(state);
+        (self.value/0.0000001f64).round().to_bits().hash(state);
+        //(self.value.to_bits()&0xfffffffff000000).hash(state);
         //&0xffffffffffffffff
     }
 }
