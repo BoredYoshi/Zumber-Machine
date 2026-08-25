@@ -11,6 +11,8 @@ use std::collections::HashMap;
 use std::f64::consts::E;
 use std::fmt::{Display};
 use std::fs;
+use std::fs::File;
+use std::io::Write;
 use std::num::Wrapping;
 use std::ops::BitAnd;
 use dahl_bellnumber::bell;
@@ -20,7 +22,7 @@ use spfunc::zeta::zeta;
 fn main() {
     let mut t: Tree<Zumber> = announce_einheit();
     let mut char_target: usize = 1;
-    let max_char: usize = 8+1;
+    let max_char: usize = 22+1;
     let ops = Operation::summon_sorted_operations();
     let mut ops_temp;
 
@@ -40,14 +42,11 @@ fn main() {
         let mut temp_vec: Vec<Option<Zumber>> = Vec::new();
         let mut temp_hash: HashMap<Zumber, Vec<usize>> = HashMap::new();
         let mut i = 0;
+        println!("beginning new set with target {} \n", char_target);
         for zum in &t.i_sorted_nodes {
+            print!("{} ", zum.value);
             ops_temp = ops.iter().filter(|o| o.len() <= char_target - zum.length);
             for op in ops_temp {
-
-                if op.prec() == 8 {
-                    println!("hi")
-                }
-
                 if op.is_binary() && zum.length + op.len() != char_target {
                     let sel_zum_low= *t.index_changes.get(char_target-(op.len()+zum.length)).unwrap();
                     let sel_zum_high;
@@ -74,7 +73,8 @@ fn main() {
 
                             if z.is_some() {
                                 let z2 = z.unwrap();
-                                if z2.value.is_finite() && Tree::<Zumber>::check_number(&t, &z2) && check_against_temp_vec(&z2, &mut temp_vec, &temp_hash) {
+                                //print!("[{}] ", z2.value);
+                                if z2.value.is_finite() && z2.value.abs() > 0.0000000001f64 && z2.value.abs() < 1e40 && Tree::<Zumber>::check_number(&t, &z2) && check_against_temp_vec(&z2, &mut temp_vec, &temp_hash) {
                                     let mut temp;
                                     if temp_hash.contains_key(&z2) {
                                         temp = temp_hash.get(&z2).unwrap().clone();
@@ -100,7 +100,8 @@ fn main() {
 
                     if z.is_some() {
                         let z2 = z.unwrap();
-                        if z2.value.is_finite() && Tree::<Zumber>::check_number(&t, &z2) && check_against_temp_vec(&z2, &mut temp_vec, &temp_hash) {
+                        //print!("[{}] ", z2.value);
+                        if z2.value.is_finite() && z2.value.abs() > 0.0000000001f64 && z2.value.abs() < 1e40 && Tree::<Zumber>::check_number(&t, &z2) && check_against_temp_vec(&z2, &mut temp_vec, &temp_hash) {
                             let mut temp;
                             if temp_hash.contains_key(&z2) {
                                 temp = temp_hash.get(&z2).unwrap().clone();
@@ -118,6 +119,8 @@ fn main() {
 
             }
         }
+
+        println!("finishing up...");
 
         i = 0;
 
@@ -142,15 +145,18 @@ fn main() {
 
         if temp_vec.last().is_some() {t.index_changes.push(temp_vec.last().unwrap().as_ref().unwrap().position + 1);} else {t.index_changes.push(0);}
 
-        fs::write(
-            format!("./output/{}_counting.txt",char_target),
-            display_tree(temp_vec.iter().flat_map(|a| a.iter()).collect(), &t)
-        ).expect("PANIC FOR VERY GOOD REASON");
+        println!("transfer complete");
 
-        fs::write(
-            format!("./output/{}_counting_int.txt",char_target),
-            display_tree(temp_vec.iter().flat_map(|a| a.iter()).filter(|a| (a.value - a.value.round()).abs() < 0.00000001f64 && 0f64 < a.value && a.value < 10000f64).collect(), &t)
-        ).expect("PANIC FOR VERY GOOD REASON");
+        display_tree(temp_vec.iter().flat_map(|a| a.iter()).collect(), &t, &mut File::create(format!("./output/{}_counting.txt",char_target)).unwrap());
+
+        println!("floats");
+
+        display_tree(temp_vec.iter().flat_map(|a| a.iter()).filter(|a| (a.value - a.value.round()).abs() < 0.00000001f64 && 0f64 < a.value && a.value < 10000f64).collect(), &t, &mut File::create(format!("./output/{}_counting_int.txt", char_target)).unwrap());
+
+        println!("ints");
+
+        drop(temp_vec);
+        drop(temp_hash);
 
         char_target += 1;
     }
@@ -161,10 +167,7 @@ fn main() {
 
     let mut new_ints = ints.i_sorted_nodes.clone();
     new_ints.sort_by(|a, b| a.value.total_cmp(&b.value).then(a.length.cmp(&b.length)));
-    fs::write(
-        "./output/counting.txt",
-        display_tree(new_ints, &t)
-    ).expect("TODO: panic message");
+    display_tree(new_ints, &t, &mut File::create("./output/counting.txt").unwrap());
 }
 
 fn check_against_temp_vec(zum: &Zumber, vec: &mut Vec<Option<Zumber>>, hash: &HashMap<Zumber, Vec<usize>>) -> bool {
@@ -197,17 +200,22 @@ fn check_against(zum: &Zumber, vec: &Vec<Zumber>, hash: &HashMap<Zumber, Vec<usi
         }
         check
     } else {
-        if zum.value == 0f64 {return false}
         true
     }
 }
 
-fn display_tree(vec: Vec<&Zumber>, t: &Tree<Zumber>) -> String {
+fn display_tree(vec: Vec<&Zumber>, t: &Tree<Zumber>, output: &mut File) {
     let mut tree: String = String::new();
-    vec.iter().for_each( |z|
-        tree.push_str(format!("{} | {} \n", z.write_operation(t).as_str(), z.get_display()).as_str())
-    );
-    tree
+    vec.iter().for_each( |z| {
+        tree.push_str(format!("{} | {} \n", z.write_operation(t).as_str(), z.get_display()).as_str());
+
+        if tree.len() > 5000 {
+            output.write_all(tree.as_bytes());
+            tree.clear();
+        }
+    });
+    output.write_all(tree.as_bytes());
+    tree.clear();
 }
 
 fn catalan(n: f64) -> f64 {
@@ -538,7 +546,8 @@ fn create_display(z: &Zumber) -> String{
 
 impl std::hash::Hash for Zumber {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        (self.value.to_bits()&0xfffffffffffff000).hash(state);
+        (self.value.to_bits()&0xfffffffff000000).hash(state);
+        //&0xffffffffffffffff
     }
 }
 
@@ -932,7 +941,6 @@ impl Zumber {
                 z
             }
         };
-        ret.value = ret.value*10f64.powi(10).trunc()/(10f64.powi(10));
         ret.length += operation.len();
         Some(ret)
     }
