@@ -22,7 +22,7 @@ use spfunc::zeta::zeta;
 fn main() {
     let mut t: Tree<Zumber> = announce_einheit();
     let mut char_target: usize = 1;
-    let max_char: usize = 24+1;
+    let max_char: usize = 23+1;
     let ops = Operation::summon_sorted_operations();
     let mut ops_temp;
 
@@ -127,7 +127,6 @@ fn main() {
                         }
                     }
                 }
-
             }
         }
 
@@ -183,7 +182,9 @@ fn main() {
     let mut final_ints = Vec::new();
     new_ints.iter().for_each(|x| {
         if t.zum_hash.contains_key(x) {
-            final_ints.push(t.i_sorted_nodes.get(*t.zum_hash.get(*x).unwrap().first().unwrap()).clone().unwrap());
+            if final_ints.last().is_none_or(|f| f != x) {
+                final_ints.push(t.i_sorted_nodes.get(*t.zum_hash.get(*x).unwrap().first().unwrap()).clone().unwrap());
+            }
         }
     });
     display_tree(final_ints, &t, &mut File::create("./output/counting.txt").unwrap());
