@@ -22,7 +22,7 @@ use spfunc::zeta::zeta;
 fn main() {
     let mut t: Tree<Zumber> = announce_einheit();
     let mut char_target: usize = 1;
-    let max_char: usize = 19+1;
+    let max_char: usize = 24+1;
     let ops = Operation::summon_sorted_operations();
     let mut ops_temp;
 
@@ -42,12 +42,15 @@ fn main() {
         let mut temp_vec: Vec<Option<Zumber>> = Vec::new();
         let mut temp_hash: HashMap<Zumber, Vec<usize>> = HashMap::new();
         let mut i = 0;
-        println!("beginning new set with target {} \n", char_target);
+        println!("beginning new set with target {}, tree size: {} \n", char_target, size_of::<Zumber>() * t.i_sorted_nodes.len() );
         for zum in &t.i_sorted_nodes {
             //print!("{} ", zum.value);
             ops_temp = ops.iter().filter(|o| o.len() <= char_target - zum.length);
             for op in ops_temp {
                 if op.is_binary() && zum.length + op.len() != char_target {
+                    //if char_target == 19 {
+                        //print!("{} ", temp_hash.capacity());
+                    //}
                     let sel_zum_low= *t.index_changes.get(char_target-(op.len()+zum.length)).unwrap();
                     let sel_zum_high;
 
@@ -63,7 +66,15 @@ fn main() {
                     }*/
 
                     for zum2 in &t.i_sorted_nodes[sel_zum_low..sel_zum_high] {
-                        if (zum2.operation.prec() < op.prec() || (zum2.operation.prec() == 5 && op.prec() == 4 )) {
+                        //if char_target == 19 {
+                            //print!("{} ", temp_vec.capacity());
+                            //std::io::stdout().flush().unwrap();
+
+                            /*if zum.value == 4294967295f64 {
+                                print!("e");
+                            }*/
+                        //}
+                        if zum2.operation.prec() < op.prec() || (zum2.operation.prec() <= 5 && op.prec() == 4 ) {
                             let z = Zumber::operate(
                                 *op,
                                 zum.position,
@@ -147,9 +158,9 @@ fn main() {
 
         println!("transfer complete");
 
-        display_tree(temp_vec.iter().flat_map(|a| a.iter()).collect(), &t, &mut File::create(format!("./output/{}_counting.txt",char_target)).unwrap());
+        //display_tree(temp_vec.iter().flat_map(|a| a.iter()).collect(), &t, &mut File::create(format!("./output/{}_counting.txt",char_target)).unwrap());
 
-        println!("floats");
+        //println!("floats");
 
         display_tree(temp_vec.iter().flat_map(|a| a.iter()).filter(|a| (a.value - a.value.round()).abs() < 0.00000001f64 && 0f64 < a.value && a.value < 10000f64).collect(), &t, &mut File::create(format!("./output/{}_counting_int.txt", char_target)).unwrap());
 
@@ -167,7 +178,15 @@ fn main() {
 
     let mut new_ints = ints.i_sorted_nodes.clone();
     new_ints.sort_by(|a, b| a.value.total_cmp(&b.value).then(a.length.cmp(&b.length)));
-    display_tree(new_ints, &t, &mut File::create("./output/counting.txt").unwrap());
+    let mut i = 0;
+
+    let mut final_ints = Vec::new();
+    new_ints.iter().for_each(|x| {
+        if t.zum_hash.contains_key(x) {
+            final_ints.push(t.i_sorted_nodes.get(*t.zum_hash.get(*x).unwrap().first().unwrap()).clone().unwrap());
+        }
+    });
+    display_tree(final_ints, &t, &mut File::create("./output/counting.txt").unwrap());
 }
 
 fn check_against_temp_vec(zum: &Zumber, vec: &mut Vec<Option<Zumber>>, hash: &HashMap<Zumber, Vec<usize>>) -> bool {
@@ -223,7 +242,7 @@ fn catalan(n: f64) -> f64 {
 }
 
 fn bell_number(n: i32) -> Option<i32> {
-    if i32::try_from(bell(n as usize)).is_ok() {Some(i32::try_from(bell(n as usize)).unwrap())} else {None}
+    if n <= 1000000000 && i32::try_from(bell(n as usize)).is_ok() {Some(i32::try_from(bell(n as usize)).unwrap())} else {None}
 }
 
 fn binomial_coefficient(n: f64, k: f64) -> f64 {
@@ -812,8 +831,8 @@ impl Zumber {
                 z
             }
             Operation::Exponentiation() => {let z1 = &tree.i_sorted_nodes[val1_id]; let z2 = &tree.i_sorted_nodes[val2_id?];
-                if z1.operation.prec() > 4 {return None}
-                if z2.operation.prec() == 4 || z2.operation.prec() > 5 {return None}
+                if z1.operation.prec() > 3 {return None}
+                if z2.operation.prec() > 5 {return None}
                 let mut z = Zumber {value: (z1.value).powf(z2.value), operation, length: z1.length + z2.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position, ends_with_percent: false, allows_implicit_mult: z1.allows_implicit_mult};
                 z.vec.push(val1_id);
                 z.vec.push(val2_id?);
