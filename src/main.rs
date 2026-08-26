@@ -14,7 +14,7 @@ use std::fs;
 use std::fs::File;
 use std::io::Write;
 use std::num::Wrapping;
-use std::ops::{BitAnd, Rem};
+use std::ops::{BitAnd, Rem, RemAssign};
 use dahl_bellnumber::bell;
 use strum::{EnumIter, IntoEnumIterator};
 use spfunc::zeta::zeta;
@@ -22,11 +22,11 @@ use spfunc::zeta::zeta;
 fn main() {
     let mut t: Tree<Zumber> = announce_einheit();
     let mut char_target: usize = 1;
-    let max_char: usize = 21+1;
+    let max_char: usize = 24+1;
     let ops = Operation::summon_sorted_operations();
     let mut ops_temp;
 
-    println!("{}", f64::from(u32::from_be_bytes(i32(-1f64).unwrap().to_be_bytes()) >> (i32(0f64).unwrap())));
+    println!("{}", (40f64).rem_euclid(-1f64));
 
 
     t.index_changes.push(0);
@@ -885,7 +885,7 @@ impl Zumber {
             Operation::Modulo() => {let z1 = &tree.i_sorted_nodes[val1_id]; let z2 = &tree.i_sorted_nodes[val2_id?];
                 if z1.operation.prec() > 8 {return None}
                 if z2.operation.prec() > 7 {return None}
-                let mut z = Zumber {value: z2.value.rem_euclid(z1.value), operation, length: z1.length+z2.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position, ends_with_percent: z2.ends_with_percent, allows_implicit_mult: false};
+                let mut z = Zumber {value: z1.value - z2.value * ((z1.value / z2.value).floor().is_finite().then(|| {z1.value / z2.value}).or_else(|| {Some(0f64)})?), operation, length: z1.length+z2.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position, ends_with_percent: z2.ends_with_percent, allows_implicit_mult: false};
                 z.vec.push(val1_id);
                 z.vec.push(val2_id?);
                 z
@@ -932,7 +932,7 @@ impl Zumber {
                 if z1.operation.prec() > 11 {return None}
                 if z2.operation.prec() > 10 {return None}
                 if z2.value < 0f64 {return None}
-                let mut z = Zumber {value: f64::from(u32::from_be_bytes(i32(z1.value)?.to_be_bytes()) >> (i32(z2.value)?)), operation, length: z1.length+z2.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position, ends_with_percent: z2.ends_with_percent, allows_implicit_mult: false};
+                let mut z = Zumber {value: f64::from(u32::from_be_bytes(i32(z1.value)?.to_be_bytes()).unbounded_shr(i32(z2.value)? as u32)), operation, length: z1.length+z2.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position, ends_with_percent: z2.ends_with_percent, allows_implicit_mult: false};
                 z.vec.push(val1_id);
                 z.vec.push(val2_id?);
                 z
