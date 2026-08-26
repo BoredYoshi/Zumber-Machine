@@ -26,7 +26,7 @@ fn main() {
     let ops = Operation::summon_sorted_operations();
     let mut ops_temp;
 
-    println!("{}", 0.9943258511915058f64.rem_euclid(-1f64));
+    println!("{}", f64::from(u32::from_be_bytes(i32(-1f64).unwrap().to_be_bytes()) >> (i32(0f64).unwrap())));
 
 
     t.index_changes.push(0);
@@ -932,7 +932,7 @@ impl Zumber {
                 if z1.operation.prec() > 11 {return None}
                 if z2.operation.prec() > 10 {return None}
                 if z2.value < 0f64 {return None}
-                let mut z = Zumber {value: f64::from(Wrapping(u32::from_be_bytes(i32(z1.value)?.to_be_bytes())).rotate_right(i32(z2.value)? as u32).0), operation, length: z1.length+z2.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position, ends_with_percent: z2.ends_with_percent, allows_implicit_mult: false};
+                let mut z = Zumber {value: f64::from(u32::from_be_bytes(i32(z1.value)?.to_be_bytes()) >> (i32(z2.value)?)), operation, length: z1.length+z2.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position, ends_with_percent: z2.ends_with_percent, allows_implicit_mult: false};
                 z.vec.push(val1_id);
                 z.vec.push(val2_id?);
                 z
