@@ -14,7 +14,7 @@ use std::fs;
 use std::fs::File;
 use std::io::Write;
 use std::num::Wrapping;
-use std::ops::BitAnd;
+use std::ops::{BitAnd, Rem};
 use dahl_bellnumber::bell;
 use strum::{EnumIter, IntoEnumIterator};
 use spfunc::zeta::zeta;
@@ -22,11 +22,11 @@ use spfunc::zeta::zeta;
 fn main() {
     let mut t: Tree<Zumber> = announce_einheit();
     let mut char_target: usize = 1;
-    let max_char: usize = 23+1;
+    let max_char: usize = 21+1;
     let ops = Operation::summon_sorted_operations();
     let mut ops_temp;
 
-    println!("{:X}", 0.00000001f64.to_bits());
+    println!("{}", 0.9943258511915058f64.rem_euclid(-1f64));
 
 
     t.index_changes.push(0);
@@ -885,7 +885,7 @@ impl Zumber {
             Operation::Modulo() => {let z1 = &tree.i_sorted_nodes[val1_id]; let z2 = &tree.i_sorted_nodes[val2_id?];
                 if z1.operation.prec() > 8 {return None}
                 if z2.operation.prec() > 7 {return None}
-                let mut z = Zumber {value: z1.value%z2.value, operation, length: z1.length+z2.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position, ends_with_percent: z2.ends_with_percent, allows_implicit_mult: false};
+                let mut z = Zumber {value: z2.value.rem_euclid(z1.value), operation, length: z1.length+z2.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position, ends_with_percent: z2.ends_with_percent, allows_implicit_mult: false};
                 z.vec.push(val1_id);
                 z.vec.push(val2_id?);
                 z
