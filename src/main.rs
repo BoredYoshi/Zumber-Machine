@@ -885,7 +885,7 @@ impl Zumber {
             Operation::Modulo() => {let z1 = &tree.i_sorted_nodes[val1_id]; let z2 = &tree.i_sorted_nodes[val2_id?];
                 if z1.operation.prec() > 8 {return None}
                 if z2.operation.prec() > 7 {return None}
-                let mut z = Zumber {value: z1.value - z2.value * ((z1.value / z2.value).floor().is_finite().then(|| {z1.value / z2.value}).or_else(|| {Some(0f64)})?), operation, length: z1.length+z2.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position, ends_with_percent: z2.ends_with_percent, allows_implicit_mult: false};
+                let mut z = Zumber {value: z1.value - z2.value * ((z1.value / z2.value).floor().is_finite().then(|| {(z1.value / z2.value).floor()}).or_else(|| {Some(0f64)})?), operation, length: z1.length+z2.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position, ends_with_percent: z2.ends_with_percent, allows_implicit_mult: false};
                 z.vec.push(val1_id);
                 z.vec.push(val2_id?);
                 z
@@ -893,7 +893,7 @@ impl Zumber {
             Operation::Add() => {let z1 = &tree.i_sorted_nodes[val1_id]; let z2 = &tree.i_sorted_nodes[val2_id?];
                 if z1.operation.prec() > 9 || z1.ends_with_percent {return None}
                 if z2.operation.prec() > 8 {return None}
-                let z3 = if z2.operation.prec() == 6 { z1.value*(z2.value/100f64) } else {z2.value};
+                let z3 = if z2.operation.prec() == 6 { z1.value*(z2.value) } else {z2.value};
                 let mut z = Zumber {value: z1.value+z3, operation, length: z1.length+z2.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position, ends_with_percent: z2.ends_with_percent, allows_implicit_mult: false};
                 z.vec.push(val1_id);
                 z.vec.push(val2_id?);
@@ -902,7 +902,7 @@ impl Zumber {
             Operation::Subtract() => {let z1 = &tree.i_sorted_nodes[val1_id]; let z2 = &tree.i_sorted_nodes[val2_id?];
                 if z1.operation.prec() > 9 || z1.ends_with_percent {return None}
                 if z2.operation.prec() > 8 {return None}
-                let z3 = if z2.operation.prec() == 6 { z1.value*(z2.value/100f64) } else {z2.value};
+                let z3 = if z2.operation.prec() == 6 { z1.value*(z2.value) } else {z2.value};
                 let mut z = Zumber {value: z1.value-z3, operation, length: z1.length+z2.length, vec: Vec::new(), position: tree.i_sorted_nodes.last().unwrap().position, ends_with_percent: z2.ends_with_percent, allows_implicit_mult: false};
                 z.vec.push(val1_id);
                 z.vec.push(val2_id?);
